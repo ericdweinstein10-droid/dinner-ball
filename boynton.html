@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dinner decider ball</title>
+<meta name="claude:search" content="A fortune-ball style dinner picker that works in any town: tap the big red ball and it shakes, then reveals a type of food to eat, like Italian or Japanese. Each pick opens a map search for that food in your town or near you, filtered by a one to four dollar sign budget, a maximum distance in miles and, with a big blue toggle, by wheelchair accessible places, and asks Claude, with a web search, for the top three restaurants for that food in your town, shown above the map search, plus favorite spots you saved. You can also skip the ball and choose the food yourself from a menu. Foods can be set to come up rarely, often or a fixed number of times a week. Looks like a glossy toy ball on a bright mustard tablecloth; also called a food roulette or cuisine randomizer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffd23f,#2a1b0e);--ink:light-dark(#2b1608,#fff1d6);--ball:#c8261c;--ball2:#7a0f0a;--win:#16102a;--card:light-dark(#fff7e0,#3a2615);--line:light-dark(#2b160833,#fff1d633);--acc:light-dark(#c8261c,#ff8a70)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Fredoka,system-ui,sans-serif;overflow-x:clip;
+ background-image:repeating-linear-gradient(90deg,transparent 0 40px,light-dark(#ffffff22,#ffffff08) 40px 80px),repeating-linear-gradient(0deg,transparent 0 40px,light-dark(#ffffff22,#ffffff08) 40px 80px)}
+main{max-width:560px;margin:0 auto;padding:24px max(16px,4vw) 48px;text-align:center}
+h1{font-size:clamp(32px,8vw,48px);line-height:1.05;margin:8px 0 4px;font-weight:700}
+p.sub{margin:0 0 20px;font-size:17px}
+#ballwrap{position:relative;width:min(84vw,360px);aspect-ratio:1;margin:0 auto 8px}
+#shadow{position:absolute;left:12%;right:12%;bottom:-6%;height:12%;border-radius:50%;background:#0004;filter:blur(6px)}
+#ball{position:absolute;inset:0;border:0;padding:0;font:inherit;border-radius:50%;cursor:pointer;
+ background:radial-gradient(circle at 32% 28%,#ff8a70 0,var(--ball) 28%,var(--ball2) 78%,#3d0603 100%);
+ box-shadow:inset -14px -20px 40px #0006,inset 10px 10px 30px #fff2}
+#ball:focus-visible{outline:4px solid var(--ink);outline-offset:6px}
+#ball::after{content:"";position:absolute;left:18%;top:10%;width:34%;height:20%;border-radius:50%;background:radial-gradient(#fff9,#fff0 70%);transform:rotate(-25deg)}
+#window{position:absolute;left:24%;top:24%;width:52%;height:52%;border-radius:50%;background:radial-gradient(circle at 50% 45%,#2a2150,var(--win) 70%);
+ box-shadow:inset 0 6px 14px #000c,0 0 0 6px #5a0b07;display:grid;place-items:center;overflow:hidden}
+#plate{width:86%;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;padding:10%;
+ background:radial-gradient(circle,#3b52d6 0 58%,#2a3db0 60% 100%);color:#fff;transition:opacity .5s,transform .6s}
+#plate b{display:block;font-size:clamp(17px,5vw,26px);line-height:1.05;font-weight:700}
+#plate small{display:block;font-size:13px;opacity:.9;margin-top:4px;line-height:1.2}
+#plate.hide{opacity:0;transform:scale(.6) rotate(-20deg)}
+.shake{animation:sh .9s ease-in-out}
+@keyframes sh{0%,100%{transform:translate(0,0) rotate(0)}10%{transform:translate(-18px,6px) rotate(-8deg)}25%{transform:translate(16px,-10px) rotate(7deg)}40%{transform:translate(-14px,8px) rotate(-6deg)}55%{transform:translate(12px,-6px) rotate(5deg)}70%{transform:translate(-8px,4px) rotate(-3deg)}85%{transform:translate(4px,-2px) rotate(1deg)}}
+@media (prefers-reduced-motion:reduce){.shake{animation:none}#plate{transition:none}}
+button.big{font:700 19px Fredoka,system-ui,sans-serif;min-height:52px;padding:0 28px;border-radius:999px;border:0;background:var(--ink);color:var(--bg);cursor:pointer;margin-top:18px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--ball);outline-offset:3px}
+#recent{margin:14px 0 0;font-size:15px;min-height:1.5em}
+section{margin-top:32px;background:var(--card);border-radius:24px;padding:20px;text-align:left}
+h2{margin:0 0 4px;font-size:22px}
+section p{margin:0 0 12px;font-size:15px}
+#spots{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:8px}
+#spots li{display:flex;align-items:center;gap:10px;background:var(--bg);border-radius:16px;padding:10px 8px 10px 16px}
+#spots li.main{box-shadow:inset 0 0 0 2px var(--ink)}
+#spots .t{flex:1}
+#spots b{display:block;font-size:18px;line-height:1.2}
+#spots span.n{font-size:14px;opacity:.8}
+#spots a{flex:none;display:grid;place-items:center;min-height:44px;padding:0 14px;border-radius:12px;background:var(--ball);color:#fff;font-weight:600;font-size:15px;text-decoration:none}
+#spots a:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+#spots li.top{padding-left:10px}
+#spots .rank{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--ink);color:var(--bg);font-weight:700;font-size:17px}
+#spots li.lbl{background:none;padding:6px 4px 0;font-weight:700;font-size:15px}
+#spots li.empty{background:none;box-shadow:inset 0 0 0 2px var(--line)}
+#spots li.empty .rank{opacity:.45}
+#spots li.src{display:block;background:none;padding:2px 4px;font-size:13px;opacity:.85}
+#spots li.src a{display:inline;background:none;color:inherit;min-height:0;padding:0;font-size:13px;font-weight:400;text-decoration:underline;margin-right:8px}
+#spots button.txt{min-width:0;border-radius:8px;padding:0 4px;text-decoration:underline;font-size:13px}
+#spots button.star{font-size:22px}
+#spots button,#list button{border:0;background:none;color:inherit;font:inherit;min-width:44px;min-height:44px;border-radius:50%;cursor:pointer}
+#list{display:grid;gap:6px;padding:0;margin:0 0 14px;list-style:none}
+#list li{display:flex;align-items:center;gap:8px;background:var(--bg);border-radius:14px;padding:6px 4px 6px 14px;font-size:16px}
+#list li.off .nm{opacity:.5;text-decoration:line-through}
+#list li.fixed{box-shadow:inset 0 0 0 2px var(--ball)}
+#list .nm{flex:1}
+select{font:16px Fredoka,system-ui,sans-serif;min-height:44px;padding:0 8px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);max-width:50%}
+form{display:flex;flex-wrap:wrap;gap:8px}
+form input{flex:1 1 180px}
+#budget,#loc,#mode,#dist{display:flex;justify-content:center;gap:6px;margin:18px auto 0;flex-wrap:wrap;align-items:center}
+#loc,#mode,#dist{margin-top:10px}
+#choosewrap{margin:10px auto 0;display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap}
+#choosewrap label{font-size:16px}
+#choose{max-width:none;min-width:12em;background:var(--bg)}
+#budget span,#loc span,#mode span,#dist span{font-size:16px;margin-right:4px}
+#townform{max-width:420px;margin:10px auto 0;justify-content:center}
+#townform label{flex-basis:100%;font-size:15px}
+#budget button,#loc button,#mode button,#dist button{font:700 16px Fredoka,system-ui,sans-serif;min-width:52px;min-height:44px;padding:0 12px;border-radius:999px;border:2px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;max-width:12em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#budget button[aria-pressed=true],#loc button[aria-pressed=true],#mode button[aria-pressed=true],#dist button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.price{display:inline-block;font-size:14px;font-weight:700;margin-left:6px;color:var(--acc)}
+.hint{font-size:14px;opacity:.85;margin:8px 0 0}
+input{flex:1;font:16px Fredoka,system-ui,sans-serif;min-height:46px;padding:0 14px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+form button,.small{font:600 16px Fredoka,system-ui,sans-serif;min-height:46px;padding:0 18px;border-radius:14px;border:0;background:var(--ball);color:#fff;cursor:pointer}
+#access{display:flex;align-items:center;justify-content:center;gap:10px;margin:14px auto 0;font:700 19px Fredoka,system-ui,sans-serif;letter-spacing:.02em;text-transform:uppercase;min-height:56px;padding:0 24px;border-radius:999px;border:3px solid #0b4fb3;background:var(--card);color:light-dark(#0b4fb3,#9cc2ff);cursor:pointer}
+#access .ic{display:grid;place-items:center;width:34px;height:34px;border-radius:8px;background:#0b4fb3;color:#fff;font-size:24px;line-height:1}
+#access[aria-pressed=true]{background:#0b4fb3;color:#fff;box-shadow:0 0 0 4px light-dark(#fff,#0b4fb366),0 6px 18px #0b4fb380}
+#access[aria-pressed=true] .ic{background:#fff;color:#0b4fb3}
+.small{background:none;color:var(--ink);text-decoration:underline;padding:0;margin-top:10px}
+</style>
+</head>
+<body>
+<main>
+  <h1>What's for dinner?</h1>
+  <p class="sub">Tap the ball, let it think, and go eat. Works in any town.</p>
+  <div id="ballwrap">
+    <div id="shadow"></div>
+    <button id="ball" aria-label="Shake the ball for a dinner pick">
+      <span id="window"><span id="plate"><span><b id="pick">Tap me</b><small id="quip">I know what you're hungry for</small></span></span></span>
+    </button>
+  </div>
+  <div id="mode" role="group" aria-label="Who picks the food?">
+    <span>Food</span>
+    <button data-m="ball">Ball picks</button><button data-m="me">I'll choose</button>
+  </div>
+  <div id="choosewrap" hidden>
+    <label for="choose">I want</label>
+    <select id="choose"></select>
+  </div>
+  <div id="budget" role="group" aria-label="Budget">
+    <span>Budget</span>
+    <button data-b="0">Any</button><button data-b="1">$</button><button data-b="2">$$</button><button data-b="3">$$$</button><button data-b="4">$$$$</button>
+  </div>
+  <div id="dist" role="group" aria-label="Maximum distance">
+    <span>Within</span>
+    <button data-d="0">Any</button><button data-d="1">1 mi</button><button data-d="3">3 mi</button><button data-d="5">5 mi</button><button data-d="10">10 mi</button>
+  </div>
+  <div id="loc" role="group" aria-label="Where are you eating?">
+    <span>Where</span>
+    <button data-l="home">My town</button><button data-l="near">Near me</button><button data-l="town">Somewhere else</button>
+  </div>
+  <button id="access" aria-pressed="false"><span class="ic" aria-hidden="true">♿</span><span>Wheelchair accessible</span></button>
+  <form id="townform" hidden>
+    <label for="town" id="townlabel">Your town</label>
+    <input id="town" placeholder="Town and state, like Austin, TX" autocomplete="address-level2">
+    <button type="submit">Set</button>
+  </form>
+  <button class="big" id="go">Shake it</button>
+  <p id="recent" aria-live="polite"></p>
+
+  <section id="where" hidden>
+    <h2 id="wheretitle">Where to go</h2>
+    <p id="wherenote"></p>
+    <ul id="spots"></ul>
+    <form id="addspot">
+      <input id="newspot" placeholder="Add a favorite place" aria-label="Save a favorite restaurant for this food" autocomplete="off">
+      <select id="newprice" aria-label="Price of the new spot"><option value="1">$</option><option value="2" selected>$$</option><option value="3">$$$</option><option value="4">$$$$</option></select>
+      <button type="submit">Add</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>Menu settings</h2>
+    <p>Choose how often each food comes up. "Once a week" assumes one shake per dinner. Set a food to Off to skip it, or × to remove it.</p>
+    <ul id="list"></ul>
+    <form id="add">
+      <input id="newcuisine" placeholder="Add a food, like Cuban" aria-label="New food type" autocomplete="off">
+      <select id="newfreq" aria-label="How often for the new food"></select>
+      <button type="submit">Add</button>
+    </form>
+    <p class="hint" id="oddsnote"></p>
+    <button class="small" id="reset">Put back the starting list</button>
+  </section>
+</main>
+
+<script>
+{
+const COOK="Stay home and cook";
+const HOME_FOOD=["Leftovers",COOK];
+const FREQ=[["off","Off"],["rare","Rarely"],["normal","Normal"],["often","Often"],["w1","Once a week"],["w2","Twice a week"],["w3","3 times a week"]];
+const AUTO_W={rare:0.35,normal:1,often:2.5};
+const CLUB="Hunters Run club",HOME_TOWN="Boynton Beach, FL";
+const START=["Italian","Japanese","Mexican","Chinese","Thai","Indian","Greek","Pizza","Burgers","Sushi","BBQ","Korean","Vietnamese","Mediterranean","Seafood","Deli sandwiches","Breakfast for dinner","Leftovers",COOK,CLUB];
+const startItems=()=>START.map(n=>({n,f:n==="Japanese"||n===CLUB?"w1":"normal"}));
+const clubSpot=()=>({n:"Hunters Run",p:3,w:HOME_TOWN});
+const QUIPS=["The ball has spoken.","No arguing with the ball.","Settled. Go eat.","It is decided.","Trust the ball.","Clearly the right answer.","You were thinking it too.","Don't ask twice."];
+const TEASE=[["Ask again","I'm still hungry, shake me"],["Hmm…","Let me think. Shake again"]];
+const PRICE_WORD=["","cheap ","","upscale ","fine dining "];
+const KEY="dinner-ball-boynton-v2",OLD_KEY="dinner-ball-v1";
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const dollars=p=>"$".repeat(p);
+const mapQ=q=>"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(q);
+let S={items:startItems(),recent:[],pick:null,mine:{[CLUB]:[clubSpot()]},ai:{},budget:0,dist:0,mode:"ball",home:HOME_TOWN,loc:{mode:"home",town:""}};
+let editing=false;
+
+// The place being searched: your town, another town, or "" for wherever the phone is.
+const place=()=>S.loc.mode==="home"?S.home:S.loc.mode==="town"?S.loc.town:"";
+const nearText=()=>place()?" in "+place():" near me";
+// With a maximum distance, the map search asks for places within that many miles of the town (or of you).
+const areaText=()=>S.dist?` within ${S.dist} mile${S.dist>1?"s":""} of ${place()||"me"}`:nearText();
+const searchUrl=c=>mapQ((S.access?"wheelchair accessible ":"")+PRICE_WORD[S.budget||0]+c+" restaurant"+areaText());
+const spotUrl=x=>mapQ(x.n+(x.w?", "+x.w:place()?", "+place():" near me"));
+
+// Your saved spots for a food in the current place. "Near me" shows all of them.
+function spotsFor(c){
+  const p=place().toLowerCase();
+  return ((S.mine||{})[c]||[]).map((x,i)=>({...x,i})).filter(x=>!p||!x.w||x.w.toLowerCase()===p);
+}
+// A food fits the budget if one of your spots is at or under it, or you saved none (the map search handles price).
+function fits(c,b){const sp=spotsFor(c);return !b||!sp.length||sp.some(x=>x.p<=b)}
+
+// A "k times a week" food gets chance r=k/7 per dinner. It is never picked twice in a row,
+// so it gets r/(1-r) on the dinners it is allowed, which averages out to r.
+function choose(items,last,budgetOk,rnd){
+  let el=items.filter(i=>i.f!=="off"&&budgetOk(i.n));
+  if(el.length>1)el=el.filter(i=>i.n!==last);
+  if(!el.length)return null;
+  const fixed=el.filter(i=>i.f[0]==="w").map(i=>{const r=Math.min(+i.f.slice(1)/7,0.9);return [i.n,r/(1-r)]});
+  const auto=el.filter(i=>i.f[0]!=="w").map(i=>[i.n,AUTO_W[i.f]||1]);
+  const F=fixed.reduce((a,x)=>a+x[1],0),A=auto.reduce((a,x)=>a+x[1],0);
+  let list;
+  if(!auto.length||F>=1)list=fixed.concat(F>=1?[]:auto);
+  else list=fixed.concat(auto.map(([n,w])=>[n,w/A*(1-F)]));
+  const tot=list.reduce((a,x)=>a+x[1],0);let u=rnd()*tot;
+  for(const [n,w] of list){if((u-=w)<0)return n}
+  return list[list.length-1][0];
+}
+
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+const opts=sel=>FREQ.map(([v,l])=>`<option value="${v}"${v===sel?" selected":""}>${l}</option>`).join("");
+const short=t=>t.split(",")[0];
+
+function render(){
+  $("list").innerHTML=S.items.map((it,i)=>`<li class="${it.f==="off"?"off":""} ${it.f[0]==="w"?"fixed":""}"><span class="nm">${esc(it.n)}</span><select data-f="${i}" aria-label="How often for ${esc(it.n)}">${opts(it.f)}</select><button data-x="${i}" aria-label="Remove ${esc(it.n)}">×</button></li>`).join("");
+  const wk=S.items.filter(i=>i.f[0]==="w").reduce((a,i)=>a+ +i.f.slice(1),0);
+  $("oddsnote").textContent=wk>=7?"The weekly picks add up to 7 or more, so other foods will hardly come up.":wk?`Weekly picks take about ${wk} of 7 dinners; everything else shares the rest.`:"";
+  $("recent").textContent=S.recent.length?"Lately: "+S.recent.slice(0,4).join(", "):"";
+  for(const b of document.querySelectorAll("#budget button"))b.setAttribute("aria-pressed",+b.dataset.b===(S.budget||0));
+  for(const b of document.querySelectorAll("#dist button"))b.setAttribute("aria-pressed",+b.dataset.d===(S.dist||0));
+  $("access").setAttribute("aria-pressed",!!S.access);
+  for(const b of document.querySelectorAll("#mode button"))b.setAttribute("aria-pressed",b.dataset.m===S.mode);
+  const me=S.mode==="me",cur=S.pick&&!S.pick.t?S.pick.n:"";
+  $("choosewrap").hidden=!me;
+  $("go").textContent=me?"Or let the ball pick":"Shake it";
+  if(me)$("choose").innerHTML=`<option value=""${S.items.some(i=>i.n===cur)?"":" selected"}>Choose a food…</option>`+S.items.map(i=>`<option${i.n===cur?" selected":""}>${esc(i.n)}</option>`).join("");
+  for(const b of document.querySelectorAll("#loc button"))b.setAttribute("aria-pressed",b.dataset.l===S.loc.mode);
+  const m=S.loc.mode;
+  $("loc").querySelector('[data-l="home"]').textContent=S.home?short(S.home):"My town";
+  $("loc").querySelector('[data-l="town"]').textContent=S.loc.town?short(S.loc.town):"Somewhere else";
+  $("townform").hidden=!(m==="town"&&(!S.loc.town||editing)||m==="home"&&(!S.home||editing));
+  $("townlabel").textContent=m==="home"?"Your town":"Town you're eating in";
+  if(document.activeElement!==$("town"))$("town").value=(m==="home"?S.home:S.loc.town)||"";
+  if(S.pick){$("pick").textContent=S.pick.n;$("quip").textContent=S.pick.q}
+  renderSpots();
+}
+
+function renderSpots(){
+  const c=S.pick&&!S.pick.t?S.pick.n:null;
+  $("where").hidden=!c;if(!c)return;
+  const b=S.budget||0,all=spotsFor(c),show=all.filter(x=>!b||x.p<=b),over=all.length-show.length,pl=place();
+  const homeFood=HOME_FOOD.includes(c);
+  $("wheretitle").textContent=c==="Leftovers"?"Where to go: the fridge":c===COOK?"Where to go: your kitchen":"Where to go for "+c;
+  $("wherenote").textContent=homeFood?"":pl?`Searching around ${pl}. Map opens Google Maps; check hours${S.access?" and the listing's accessibility details":""} before heading out.`:"Map opens Google Maps and looks near wherever your phone is."+(S.access?" Check each listing's accessibility details before heading out.":"");
+  const items=[];
+  const spotLi=(x,k)=>`<li><span class="t"><b>${esc(x.n)}<span class="price" aria-label="price ${x.p} of 4">${dollars(x.p)}</span></b><span class="n">Your spot${x.w&&!pl?" · "+esc(short(x.w)):""}</span></span><a href="${esc(spotUrl(x))}" target="_blank" rel="noopener">Map</a>${k?`<button data-up="${x.i}" data-prev="${show[k-1].i}" aria-label="Move ${esc(x.n)} up">↑</button>`:""}<button data-rm="${x.i}" aria-label="Remove ${esc(x.n)}">×</button></li>`;
+  if(!homeFood&&c!==CLUB)items.push(`<li class="lbl">Claude's top three</li>`,...aiItems(c),`<li class="lbl">Or search the map</li>`);
+  if(c===COOK)items.push(`<li class="main"><span class="t"><b>Cook at home</b><span class="n">Need an idea? Search for an easy recipe</span></span><a href="https://www.google.com/search?q=${encodeURIComponent("easy dinner recipes")}" target="_blank" rel="noopener">Ideas</a></li>`);
+  else if(c===CLUB){}
+  else if(c==="Leftovers")items.push(`<li class="main"><span class="t"><b>Your own kitchen</b><span class="n">Open the fridge and be brave</span></span></li>`);
+  else items.push(`<li class="main"><span class="t"><b>${esc(c)}${esc(areaText())}${b?`<span class="price">${dollars(b)}</span>`:""}</b><span class="n">${S.access?"Map search asks for wheelchair accessible places"+(b?" in your budget":""):b?"Map search leans toward your budget":"See what's around"}</span></span><a href="${esc(searchUrl(c))}" target="_blank" rel="noopener">Map</a></li>`);
+  if(show.length)items.push(`<li class="lbl">Your saved spots</li>`,...show.map(spotLi));
+  if(over)items.push(`<li><span class="t"><span class="n">${over} pricier spot${over>1?"s":""} hidden by your budget</span></span></li>`);
+  $("spots").innerHTML=items.join("");
+  $("addspot").hidden=homeFood;
+}
+
+// Claude's top three: asked with a web search for the food, town, budget, distance and access,
+// and kept for two weeks so the same question isn't asked again.
+let sample=null,aiState="wait",aiReq=null;const aiErr={};
+(async()=>{try{const s=await window.claude?.use?.("sample");const l=s&&await s.limits();if(l&&l.webSearch){sample=s;aiState="ok"}else aiState="off"}catch(e){aiState="off"}render()})();
+// "Near me" uses the phone's location, rounded to about half a mile, and only in the question to Claude.
+let geo=null,geoState="";
+const aiWhere=()=>place()||(geo?geo.lat+","+geo.lng:"");
+const aiKey=c=>[c,aiWhere(),S.budget||0,S.dist||0,S.access?1:0].join("|").toLowerCase();
+function locate(){
+  if(!navigator.geolocation){geoState="no";render();return}
+  geoState="wait";render();
+  navigator.geolocation.getCurrentPosition(p=>{geo={lat:p.coords.latitude.toFixed(2),lng:p.coords.longitude.toFixed(2)};geoState="";render()},
+    ()=>{geoState="no";render()},{timeout:15000,maximumAge:600000});
+}
+navigator.permissions?.query({name:"geolocation"}).then(s=>{if(s.state==="granted"&&!place())locate()}).catch(()=>{});
+const note=t=>`<li><span class="t"><span class="n">${t}</span></span></li>`;
+function aiItems(c){
+  if(aiState==="wait")return [note("Getting Claude ready…")];
+  if(aiState==="off")return [note("Claude's picks aren't available here. Use the map search below.")];
+  if(!aiWhere()){
+    if(geoState==="wait")return [note("Finding where you are…")];
+    if(geoState==="no")return [note(`Couldn't get your location. Allow location for this page, or choose My town or Somewhere else above.`)+`<li class="src"><button class="txt" data-geo>Try again</button></li>`];
+    return [`<li class="top"><span class="t"><span class="n">Claude can pick the top three ${esc(c)} places near you using your phone's location.</span></span><button class="txt" data-geo style="font-size:15px">Use my location</button></li>`];
+  }
+  const k=aiKey(c),r=S.ai[k];
+  if(r&&Date.now()-r.at<14*864e5){
+    if(!r.picks.length)return [note(`Claude couldn't find a good match. Try a bigger distance or budget.`)+`<li class="src"><button class="txt" data-ai>Ask again</button></li>`];
+    const saved=(S.mine[c]||[]).map(x=>x.n.toLowerCase());
+    return [...r.picks.map((x,i)=>{const on=saved.includes(x.n.toLowerCase());return `<li class="top"><span class="rank" aria-label="Number ${i+1}">${i+1}</span><span class="t"><b>${esc(x.n)}<span class="price" aria-label="price ${x.p} of 4">${dollars(x.p)}</span></b><span class="n">${esc(x.y)}</span></span><a href="${esc(mapQ(x.n+(x.a?", "+x.a:place()?", "+place():" near me")))}" target="_blank" rel="noopener">Map</a><button class="star" data-save="${i}" aria-label="${on?"Saved":"Save "+esc(x.n)+" to your spots"}"${on?" disabled":""}>${on?"★":"☆"}</button></li>`}),
+      `<li class="src">${r.src.length?"From a web search: "+r.src.map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(new URL(u).hostname.replace(/^www\./,""))}</a>`).join(""):""}<button class="txt" data-ai>Ask again</button></li>`];
+  }
+  if(aiErr[k])return [note(esc(aiErr[k]))+`<li class="src"><button class="txt" data-ai>Try again</button></li>`];
+  if(!aiReq||aiReq.key!==k)setTimeout(()=>askAI(c,k));
+  return [`<li class="top"><span class="t"><span class="n">Claude is looking up the best ${esc(c)} places${esc(areaText())}…</span></span></li>`];
+}
+async function askAI(c,k){
+  if(aiReq&&aiReq.key===k)return;
+  aiReq?.ctl.abort();const ctl=new AbortController();aiReq={key:k,ctl};delete aiErr[k];
+  const pl=place()||`the spot at latitude ${geo.lat}, longitude ${geo.lng} (first work out which town and neighborhood that is, then search using those place names, never the coordinates)`,b=S.budget||0,d=S.dist||0,acc=S.access;
+  const prompt=`Use web search to find the 3 best ${acc?"wheelchair accessible ":""}${c} restaurants ${d?`within ${d} mile${d>1?"s":""} of`:"in or near"} ${pl}.`+
+    (b?` Price level ${"$".repeat(b)} or cheaper, on a scale of $ to $$$$.`:"")+
+    ` Only include places that are open for business now (not permanently closed) and really serve ${c} food.`+
+    (acc?" Only include places whose listing or reviews say they are wheelchair accessible.":"")+
+    ` Rank them best first, by reviews and reputation. If fewer than 3 fit, return fewer.`+
+    ` Reply with JSON only: {"picks":[{"name":"restaurant name","address":"street address, town","price":1 to 4,"why":"one short reason, under 12 words"}],"sources":["https:// links you used"]}`;
+  try{
+    const v=await sample.json(prompt,{webSearch:true,signal:ctl.signal});
+    const picks=(v&&Array.isArray(v.picks)?v.picks:[]).filter(x=>x&&typeof x.name==="string"&&x.name.trim()).slice(0,3)
+      .map(x=>({n:x.name.trim().slice(0,80),a:String(x.address||"").slice(0,120),p:Math.min(4,Math.max(1,Math.round(+x.price)||2)),y:String(x.why||"").slice(0,120)}));
+    const src=(v&&Array.isArray(v.sources)?v.sources:[]).filter(u=>typeof u==="string"&&/^https:\/\/[^\s]+$/.test(u)).slice(0,3);
+    S.ai[k]={at:Date.now(),picks,src};
+    const ks=Object.keys(S.ai);if(ks.length>30)ks.sort((x,y)=>S.ai[x].at-S.ai[y].at).slice(0,ks.length-30).forEach(x=>delete S.ai[x]);
+    save();
+  }catch(e){
+    if(ctl.signal.aborted)return;
+    if(e&&e.code==="not_granted")aiState="off";
+    aiErr[k]=e&&e.code==="rate_limited"?"Claude is busy right now. Try again in a minute.":"Couldn't get Claude's picks right now.";
+  }finally{if(aiReq&&aiReq.key===k)aiReq=null}
+  render();
+}
+
+let busy=false;
+function shake(){
+  if(busy)return;
+  const b=S.budget||0;
+  if(!S.items.some(i=>i.f!=="off"&&fits(i.n,b))){$("where").hidden=true;$("pick").textContent="Nothing fits";$("quip").textContent="Try a bigger budget or turn some foods on";return}
+  busy=true;
+  const ball=$("ball"),plate=$("plate");
+  plate.classList.add("hide");
+  ball.classList.remove("shake");void ball.offsetWidth;ball.classList.add("shake");
+  setTimeout(()=>{
+    let n,q;
+    if(Math.random()<0.07&&S.pick&&!S.pick.t){[n,q]=TEASE[Math.floor(Math.random()*TEASE.length)];S.pick={n,q,t:1}}
+    else{
+      n=choose(S.items,S.recent[0],c=>fits(c,b),Math.random);
+      q=n===CLUB?"Club night. See who's there.":n===COOK?"Apron on. Chef's night.":QUIPS[Math.floor(Math.random()*QUIPS.length)];
+      S.pick={n,q};S.recent=[n,...S.recent.filter(r=>r!==n)].slice(0,8);
+    }
+    render();save();plate.classList.remove("hide");busy=false;
+  },matchMedia("(prefers-reduced-motion:reduce)").matches?300:950);
+}
+
+$("newfreq").innerHTML=opts("normal");
+$("ball").addEventListener("click",shake);
+$("go").addEventListener("click",shake);
+$("budget").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;S.budget=+b.dataset.b;render();save()});
+$("dist").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;S.dist=+b.dataset.d;render();save()});
+$("access").addEventListener("click",()=>{S.access=!S.access;render();save()});
+$("mode").addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;S.mode=b.dataset.m;render();save();
+  if(S.mode==="me")$("choose").focus();
+});
+$("choose").addEventListener("change",e=>{
+  const n=e.target.value;if(!n)return;
+  S.pick={n,q:n===COOK?"Apron on. Chef's night.":"Your call. Good choice."};
+  S.recent=[n,...S.recent.filter(r=>r!==n)].slice(0,8);
+  render();save();
+});
+$("loc").addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  // Tapping the town you're already on lets you change it.
+  editing=b.dataset.l===S.loc.mode&&b.dataset.l!=="near"?!editing:false;
+  S.loc.mode=b.dataset.l;render();save();
+  if(!$("townform").hidden)$("town").focus();
+});
+$("townform").addEventListener("submit",e=>{
+  e.preventDefault();const v=$("town").value.trim();
+  if(S.loc.mode==="home")S.home=v;else S.loc.town=v;
+  editing=false;$("town").blur();render();save();
+});
+$("list").addEventListener("change",e=>{const s=e.target.closest("select[data-f]");if(!s)return;S.items[+s.dataset.f].f=s.value;render();save()});
+$("list").addEventListener("click",e=>{const b=e.target.closest("button[data-x]");if(!b)return;S.items.splice(+b.dataset.x,1);render();save()});
+$("add").addEventListener("submit",e=>{
+  e.preventDefault();const v=$("newcuisine").value.trim();
+  if(v&&!S.items.some(i=>i.n.toLowerCase()===v.toLowerCase()))S.items.push({n:v,f:$("newfreq").value});
+  $("newcuisine").value="";$("newfreq").value="normal";render();save();
+});
+$("addspot").addEventListener("submit",e=>{
+  e.preventDefault();const v=$("newspot").value.trim(),c=S.pick&&S.pick.n;
+  if(v&&c){const a=S.mine[c]=S.mine[c]||[];if(!a.some(x=>x.n.toLowerCase()===v.toLowerCase()&&(x.w||"")===place()))a.push({n:v,p:+$("newprice").value,w:place()})}
+  $("newspot").value="";render();save();
+});
+$("spots").addEventListener("click",e=>{
+  const c=S.pick.n,s=e.target.closest("button[data-save]");
+  if(e.target.closest("button[data-geo]")){locate();return}
+  if(e.target.closest("button[data-ai]")){const k=aiKey(c);delete S.ai[k];delete aiErr[k];render();save();return}
+  if(s){const x=S.ai[aiKey(c)].picks[+s.dataset.save],m=S.mine[c]=S.mine[c]||[];if(!m.some(y=>y.n.toLowerCase()===x.n.toLowerCase()))m.push({n:x.n,p:x.p,w:place()});render();save();return}
+  const a=S.mine[c]||[],u=e.target.closest("button[data-up]");
+  if(u){const i=+u.dataset.up,j=+u.dataset.prev;[a[i],a[j]]=[a[j],a[i]];render();save();return}
+  const b=e.target.closest("button[data-rm]");if(!b)return;
+  a.splice(+b.dataset.rm,1);render();save();
+});
+$("reset").addEventListener("click",()=>{S.items=startItems();render();save()});
+addEventListener("keydown",e=>{if(e.key===" "&&e.target===document.body){e.preventDefault();shake()}});
+
+// Bring over foods, settings and saved spots from the earlier Boynton page.
+function fromOld(){
+  try{
+    const o=JSON.parse(localStorage.getItem(OLD_KEY));if(!o||!Array.isArray(o.items))return null;
+    const mine={};
+    for(const [c,a] of Object.entries(o.mine||{}))if(Array.isArray(a))mine[c]=a.map(x=>typeof x==="string"?{n:x,p:2}:x).filter(x=>x&&x.n).map(x=>({n:x.n,p:x.p||2,w:HOME_TOWN}));
+    const lm=o.loc&&["home","near","town"].includes(o.loc.mode)?o.loc.mode:"home";
+    return {items:o.items.filter(i=>i&&i.n).map(i=>({n:i.n,f:i.f||(i.on===false?"off":"normal")})),recent:o.recent||[],pick:null,mine,ai:{},
+      budget:o.budget||0,dist:0,mode:"ball",home:HOME_TOWN,loc:{mode:lm,town:o.loc&&o.loc.town||""}};
+  }catch(e){return null}
+}
+function start(d){
+  if(d&&d.items)S=d;else{let s=null;try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(s&&Array.isArray(s.items))S=s;else{const o=fromOld();if(o){S=o;save()}}}
+  if(S.items.some(i=>i.n===CLUB)&&!(S.mine&&S.mine[CLUB]&&S.mine[CLUB].length))(S.mine=S.mine||{})[CLUB]=[clubSpot()];
+  S.mine=S.mine||{};S.ai=S.ai||{};S.recent=S.recent||[];S.budget=S.budget||0;S.dist=[0,1,3,5,10].includes(S.dist)?S.dist:10;S.access=!!S.access;S.home=S.home||"";S.mode=S.mode==="me"?"me":"ball";
+  S.loc=S.loc&&S.loc.mode?S.loc:{mode:"home",town:""};
+  render();
+}
+window.claude?.hot?.snapshot(()=>S);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
