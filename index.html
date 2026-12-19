@@ -52,6 +52,9 @@ section p{margin:0 0 12px;font-size:15px}
 #spots li.top{padding-left:10px}
 #spots .rank{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--ink);color:var(--bg);font-weight:700;font-size:17px}
 #spots li.lbl{background:none;padding:6px 4px 0;font-weight:700;font-size:15px}
+#spots li.empty{background:none;box-shadow:inset 0 0 0 2px var(--line)}
+#spots li.empty .rank{opacity:.45}
+#spots button.fill{flex:1;min-height:44px;border-radius:12px;text-align:left;padding:0 6px;font-size:15px;text-decoration:underline}
 #spots button,#list button{border:0;background:none;color:inherit;font:inherit;min-width:44px;min-height:44px;border-radius:50%;cursor:pointer}
 #list{display:grid;gap:6px;padding:0;margin:0 0 14px;list-style:none}
 #list li{display:flex;align-items:center;gap:8px;background:var(--bg);border-radius:14px;padding:6px 4px 6px 14px;font-size:16px}
@@ -235,13 +238,12 @@ function renderSpots(){
   $("wherenote").textContent=homeFood?"":pl?`Searching around ${pl}. Map opens Google Maps; check hours${S.access?" and the listing's accessibility details":""} before heading out.`:"Map opens Google Maps and looks near wherever your phone is."+(S.access?" Check each listing's accessibility details before heading out.":"");
   const items=[],top=show.slice(0,3),rest=show.slice(3);
   const spotLi=(x,k)=>`<li${k<3?' class="top"':""}>${k<3?`<span class="rank" aria-label="Number ${k+1}">${k+1}</span>`:""}<span class="t"><b>${esc(x.n)}<span class="price" aria-label="price ${x.p} of 4">${dollars(x.p)}</span></b><span class="n">${k<3?["Top pick","Second choice","Third choice"][k]:"Also good"}${x.w&&!pl?" · "+esc(short(x.w)):""}</span></span><a href="${esc(spotUrl(x))}" target="_blank" rel="noopener">Map</a>${k?`<button data-up="${x.i}" data-prev="${show[k-1].i}" aria-label="Move ${esc(x.n)} up">↑</button>`:""}<button data-rm="${x.i}" aria-label="Remove ${esc(x.n)}">×</button></li>`;
-  if(top.length){items.push(`<li class="lbl">Your top ${["","pick","two","three"][top.length]}</li>`,...top.map(spotLi),`<li class="lbl">Or search the map</li>`)}
+  if(!homeFood)items.push(`<li class="lbl">Your top three</li>`,...top.map(spotLi),...[0,1,2].slice(top.length).map(k=>`<li class="top empty"><span class="rank" aria-hidden="true">${k+1}</span><button class="fill" data-add>Add your number ${k+1} ${esc(c)} place</button></li>`),`<li class="lbl">Or search the map</li>`);
   if(c===COOK)items.push(`<li class="main"><span class="t"><b>Cook at home</b><span class="n">Need an idea? Search for an easy recipe</span></span><a href="https://www.google.com/search?q=${encodeURIComponent("easy dinner recipes")}" target="_blank" rel="noopener">Ideas</a></li>`);
   else if(c==="Leftovers")items.push(`<li class="main"><span class="t"><b>Your own kitchen</b><span class="n">Open the fridge and be brave</span></span></li>`);
   else items.push(`<li class="main"><span class="t"><b>${esc(c)}${esc(areaText())}${b?`<span class="price">${dollars(b)}</span>`:""}</b><span class="n">${S.access?"Map search asks for wheelchair accessible places"+(b?" in your budget":""):b?"Map search leans toward your budget":"See what's around"}</span></span><a href="${esc(searchUrl(c))}" target="_blank" rel="noopener">Map</a></li>`);
   if(rest.length)items.push(`<li class="lbl">More of your spots</li>`,...rest.map((x,k)=>spotLi(x,k+3)));
   if(over)items.push(`<li><span class="t"><span class="n">${over} pricier spot${over>1?"s":""} hidden by your budget</span></span></li>`);
-  if(all.length<3&&!homeFood)items.push(`<li><span class="t"><span class="n">${all.length?`Add ${3-all.length} more favorite ${esc(c)} place${all.length===2?"":"s"} below to fill your top three. Use ↑ to change the order.`:`Have favorite ${esc(c)} places? Save up to three below and they become your top three.`}</span></span></li>`);
   $("spots").innerHTML=items.join("");
   $("addspot").hidden=homeFood;
 }
@@ -308,7 +310,8 @@ $("addspot").addEventListener("submit",e=>{
   $("newspot").value="";render();save();
 });
 $("spots").addEventListener("click",e=>{
-  const a=S.mine[S.pick.n],u=e.target.closest("button[data-up]");
+  if(e.target.closest("button[data-add]")){$("newspot").focus();return}
+  const a=S.mine[S.pick.n]||[],u=e.target.closest("button[data-up]");
   if(u){const i=+u.dataset.up,j=+u.dataset.prev;[a[i],a[j]]=[a[j],a[i]];render();save();return}
   const b=e.target.closest("button[data-rm]");if(!b)return;
   a.splice(+b.dataset.rm,1);render();save();
