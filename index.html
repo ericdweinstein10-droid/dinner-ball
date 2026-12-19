@@ -106,7 +106,7 @@ form button,.small{font:600 16px Fredoka,system-ui,sans-serif;min-height:46px;pa
   </div>
   <div id="dist" role="group" aria-label="Maximum distance">
     <span>Distance</span>
-    <button data-d="0">Any</button><button data-d="1">1 mi</button><button data-d="5">5 mi</button><button data-d="10">10 mi</button><button data-d="25">25 mi</button>
+    <button data-d="0">Any</button><button data-d="1">1 mi</button><button data-d="3">3 mi</button><button data-d="5">5 mi</button><button data-d="10">10 mi</button>
   </div>
   <div id="loc" role="group" aria-label="Where are you eating?">
     <span>Where</span>
@@ -318,7 +318,7 @@ addEventListener("keydown",e=>{if(e.key===" "&&e.target===document.body){e.preve
 
 function start(d){
   if(d&&d.items)S=d;else{try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.items))S=s}catch(e){}}
-  S.mine=S.mine||{};S.recent=S.recent||[];S.budget=S.budget||0;S.dist=S.dist||0;S.access=!!S.access;S.home=S.home||"";S.mode=S.mode==="me"?"me":"ball";
+  S.mine=S.mine||{};S.recent=S.recent||[];S.budget=S.budget||0;S.dist=[0,1,3,5,10].includes(S.dist)?S.dist:10;S.access=!!S.access;S.home=S.home||"";S.mode=S.mode==="me"?"me":"ball";
   S.loc=S.loc&&S.loc.mode?S.loc:{mode:"home",town:""};
   render();
 }
