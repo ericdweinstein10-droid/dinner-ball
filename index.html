@@ -253,8 +253,9 @@ function renderSpots(){
 
 // Claude's top three: asked with a web search for the food, town, budget, distance and access,
 // and kept for two weeks so the same question isn't asked again.
-let sample=null,aiState="wait",aiReq=null;const aiErr={};
-(async()=>{try{const s=await window.claude?.use?.("sample");const l=s&&await s.limits();if(l&&l.webSearch){sample=s;aiState="ok"}else aiState="off"}catch(e){aiState="off"}render()})();
+// Without web search, Claude answers from what it already knows and the picks are marked as not checked online.
+let sample=null,web=false,aiState="wait",aiReq=null;const aiErr={};
+(async()=>{try{const s=await window.claude?.use?.("sample");if(s){sample=s;aiState="ok";try{const l=await s.limits();web=!!(l&&l.webSearch)}catch(e){}}else aiState="off"}catch(e){aiState="off"}render()})();
 // "Near me" uses the phone's location, rounded to about half a mile, and only in the question to Claude.
 let geo=null,geoState="";
 const aiWhere=()=>place()||(geo?geo.lat+","+geo.lng:"");
@@ -269,7 +270,7 @@ navigator.permissions?.query({name:"geolocation"}).then(s=>{if(s.state==="grante
 const note=t=>`<li><span class="t"><span class="n">${t}</span></span></li>`;
 function aiItems(c){
   if(aiState==="wait")return [note("Getting Claude ready…")];
-  if(aiState==="off")return [note("Claude's picks aren't available here. Use the map search below.")];
+  if(aiState==="off")return [note("This page couldn't connect to Claude on this phone, so Claude's picks can't show. Make sure you're signed in to Claude, then close and reopen the page. The map search below still works.")];
   if(!aiWhere()){
     if(geoState==="wait")return [note("Finding where you are…")];
     if(geoState==="no")return [note(`Couldn't get your location. Allow location for this page, or choose My town or Somewhere else above.`)+`<li class="src"><button class="txt" data-geo>Try again</button></li>`];
@@ -280,7 +281,7 @@ function aiItems(c){
     if(!r.picks.length)return [note(`Claude couldn't find a good match. Try a bigger distance or budget.`)+`<li class="src"><button class="txt" data-ai>Ask again</button></li>`];
     const saved=(S.mine[c]||[]).map(x=>x.n.toLowerCase());
     return [...r.picks.map((x,i)=>{const on=saved.includes(x.n.toLowerCase());return `<li class="top"><span class="rank" aria-label="Number ${i+1}">${i+1}</span><span class="t"><b>${esc(x.n)}<span class="price" aria-label="price ${x.p} of 4">${dollars(x.p)}</span></b><span class="n">${esc(x.y)}</span></span><a href="${esc(mapQ(x.n+(x.a?", "+x.a:place()?", "+place():" near me")))}" target="_blank" rel="noopener">Map</a><button class="star" data-save="${i}" aria-label="${on?"Saved":"Save "+esc(x.n)+" to your spots"}"${on?" disabled":""}>${on?"★":"☆"}</button></li>`}),
-      `<li class="src">${r.src.length?"From a web search: "+r.src.map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(new URL(u).hostname.replace(/^www\./,""))}</a>`).join(""):""}<button class="txt" data-ai>Ask again</button></li>`];
+      `<li class="src">${r.web===false?"From what Claude knows, not checked online. Confirm it's open before you go. ":""}${r.src.length?"From a web search: "+r.src.map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(new URL(u).hostname.replace(/^www\./,""))}</a>`).join(""):""}<button class="txt" data-ai>Ask again</button></li>`];
   }
   if(aiErr[k])return [note(esc(aiErr[k]))+`<li class="src"><button class="txt" data-ai>Try again</button></li>`];
   if(!aiReq||aiReq.key!==k)setTimeout(()=>askAI(c,k));
@@ -290,23 +291,23 @@ async function askAI(c,k){
   if(aiReq&&aiReq.key===k)return;
   aiReq?.ctl.abort();const ctl=new AbortController();aiReq={key:k,ctl};delete aiErr[k];
   const pl=place()||`the spot at latitude ${geo.lat}, longitude ${geo.lng} (first work out which town and neighborhood that is, then search using those place names, never the coordinates)`,b=S.budget||0,d=S.dist||0,acc=S.access;
-  const prompt=`Use web search to find the 3 best ${acc?"wheelchair accessible ":""}${c} restaurants ${d?`within ${d} mile${d>1?"s":""} of`:"in or near"} ${pl}.`+
+  const prompt=(web?"Use web search to find":"Without searching the web, from what you know, name")+` the 3 best ${acc?"wheelchair accessible ":""}${c} restaurants ${d?`within ${d} mile${d>1?"s":""} of`:"in or near"} ${pl}.`+
     (b?` Price level ${"$".repeat(b)} or cheaper, on a scale of $ to $$$$.`:"")+
-    ` Only include places that are open for business now (not permanently closed) and really serve ${c} food.`+
+    (web?` Only include places that are open for business now (not permanently closed) and really serve ${c} food.`:` Only name real places you are confident exist and serve ${c} food; prefer long-established ones that are likely still open. If you are not sure of any, return none.`)+
     (acc?" Only include places whose listing or reviews say they are wheelchair accessible.":"")+
     ` Rank them best first, by reviews and reputation. If fewer than 3 fit, return fewer.`+
     ` Reply with JSON only: {"picks":[{"name":"restaurant name","address":"street address, town","price":1 to 4,"why":"one short reason, under 12 words"}],"sources":["https:// links you used"]}`;
   try{
-    const v=await sample.json(prompt,{webSearch:true,signal:ctl.signal});
+    const v=await sample.json(prompt,web?{webSearch:true,signal:ctl.signal}:{signal:ctl.signal});
     const picks=(v&&Array.isArray(v.picks)?v.picks:[]).filter(x=>x&&typeof x.name==="string"&&x.name.trim()).slice(0,3)
       .map(x=>({n:x.name.trim().slice(0,80),a:String(x.address||"").slice(0,120),p:Math.min(4,Math.max(1,Math.round(+x.price)||2)),y:String(x.why||"").slice(0,120)}));
     const src=(v&&Array.isArray(v.sources)?v.sources:[]).filter(u=>typeof u==="string"&&/^https:\/\/[^\s]+$/.test(u)).slice(0,3);
-    S.ai[k]={at:Date.now(),picks,src};
+    S.ai[k]={at:Date.now(),picks,src,web};
     const ks=Object.keys(S.ai);if(ks.length>30)ks.sort((x,y)=>S.ai[x].at-S.ai[y].at).slice(0,ks.length-30).forEach(x=>delete S.ai[x]);
     save();
   }catch(e){
     if(ctl.signal.aborted)return;
-    if(e&&e.code==="not_granted")aiState="off";
+    if(e&&e.code==="not_granted"){aiState="off";render();return}
     aiErr[k]=e&&e.code==="rate_limited"?"Claude is busy right now. Try again in a minute.":"Couldn't get Claude's picks right now.";
   }finally{if(aiReq&&aiReq.key===k)aiReq=null}
   render();
