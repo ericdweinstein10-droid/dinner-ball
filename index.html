@@ -255,17 +255,31 @@ function renderSpots(){
 // and kept for two weeks so the same question isn't asked again.
 let sample=null,aiState="wait",aiReq=null;const aiErr={};
 (async()=>{try{const s=await window.claude?.use?.("sample");const l=s&&await s.limits();if(l&&l.webSearch){sample=s;aiState="ok"}else aiState="off"}catch(e){aiState="off"}render()})();
-const aiKey=c=>[c,place(),S.budget||0,S.dist||0,S.access?1:0].join("|").toLowerCase();
+// "Near me" uses the phone's location, rounded to about half a mile, and only in the question to Claude.
+let geo=null,geoState="";
+const aiWhere=()=>place()||(geo?geo.lat+","+geo.lng:"");
+const aiKey=c=>[c,aiWhere(),S.budget||0,S.dist||0,S.access?1:0].join("|").toLowerCase();
+function locate(){
+  if(!navigator.geolocation){geoState="no";render();return}
+  geoState="wait";render();
+  navigator.geolocation.getCurrentPosition(p=>{geo={lat:p.coords.latitude.toFixed(2),lng:p.coords.longitude.toFixed(2)};geoState="";render()},
+    ()=>{geoState="no";render()},{timeout:15000,maximumAge:600000});
+}
+navigator.permissions?.query({name:"geolocation"}).then(s=>{if(s.state==="granted"&&!place())locate()}).catch(()=>{});
 const note=t=>`<li><span class="t"><span class="n">${t}</span></span></li>`;
 function aiItems(c){
   if(aiState==="wait")return [note("Getting Claude ready…")];
   if(aiState==="off")return [note("Claude's picks aren't available here. Use the map search below.")];
-  if(!place())return [note(`Choose My town or Somewhere else above, and Claude will pick the top three ${esc(c)} places there.`)];
+  if(!aiWhere()){
+    if(geoState==="wait")return [note("Finding where you are…")];
+    if(geoState==="no")return [note(`Couldn't get your location. Allow location for this page, or choose My town or Somewhere else above.`)+`<li class="src"><button class="txt" data-geo>Try again</button></li>`];
+    return [`<li class="top"><span class="t"><span class="n">Claude can pick the top three ${esc(c)} places near you using your phone's location.</span></span><button class="txt" data-geo style="font-size:15px">Use my location</button></li>`];
+  }
   const k=aiKey(c),r=S.ai[k];
   if(r&&Date.now()-r.at<14*864e5){
     if(!r.picks.length)return [note(`Claude couldn't find a good match. Try a bigger distance or budget.`)+`<li class="src"><button class="txt" data-ai>Ask again</button></li>`];
     const saved=(S.mine[c]||[]).map(x=>x.n.toLowerCase());
-    return [...r.picks.map((x,i)=>{const on=saved.includes(x.n.toLowerCase());return `<li class="top"><span class="rank" aria-label="Number ${i+1}">${i+1}</span><span class="t"><b>${esc(x.n)}<span class="price" aria-label="price ${x.p} of 4">${dollars(x.p)}</span></b><span class="n">${esc(x.y)}</span></span><a href="${esc(mapQ(x.n+", "+(x.a||place())))}" target="_blank" rel="noopener">Map</a><button class="star" data-save="${i}" aria-label="${on?"Saved":"Save "+esc(x.n)+" to your spots"}"${on?" disabled":""}>${on?"★":"☆"}</button></li>`}),
+    return [...r.picks.map((x,i)=>{const on=saved.includes(x.n.toLowerCase());return `<li class="top"><span class="rank" aria-label="Number ${i+1}">${i+1}</span><span class="t"><b>${esc(x.n)}<span class="price" aria-label="price ${x.p} of 4">${dollars(x.p)}</span></b><span class="n">${esc(x.y)}</span></span><a href="${esc(mapQ(x.n+(x.a?", "+x.a:place()?", "+place():" near me")))}" target="_blank" rel="noopener">Map</a><button class="star" data-save="${i}" aria-label="${on?"Saved":"Save "+esc(x.n)+" to your spots"}"${on?" disabled":""}>${on?"★":"☆"}</button></li>`}),
       `<li class="src">${r.src.length?"From a web search: "+r.src.map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(new URL(u).hostname.replace(/^www\./,""))}</a>`).join(""):""}<button class="txt" data-ai>Ask again</button></li>`];
   }
   if(aiErr[k])return [note(esc(aiErr[k]))+`<li class="src"><button class="txt" data-ai>Try again</button></li>`];
@@ -275,7 +289,7 @@ function aiItems(c){
 async function askAI(c,k){
   if(aiReq&&aiReq.key===k)return;
   aiReq?.ctl.abort();const ctl=new AbortController();aiReq={key:k,ctl};delete aiErr[k];
-  const pl=place(),b=S.budget||0,d=S.dist||0,acc=S.access;
+  const pl=place()||`the spot at latitude ${geo.lat}, longitude ${geo.lng} (first work out which town and neighborhood that is, then search using those place names, never the coordinates)`,b=S.budget||0,d=S.dist||0,acc=S.access;
   const prompt=`Use web search to find the 3 best ${acc?"wheelchair accessible ":""}${c} restaurants ${d?`within ${d} mile${d>1?"s":""} of`:"in or near"} ${pl}.`+
     (b?` Price level ${"$".repeat(b)} or cheaper, on a scale of $ to $$$$.`:"")+
     ` Only include places that are open for business now (not permanently closed) and really serve ${c} food.`+
@@ -361,6 +375,7 @@ $("addspot").addEventListener("submit",e=>{
 });
 $("spots").addEventListener("click",e=>{
   const c=S.pick.n,s=e.target.closest("button[data-save]");
+  if(e.target.closest("button[data-geo]")){locate();return}
   if(e.target.closest("button[data-ai]")){const k=aiKey(c);delete S.ai[k];delete aiErr[k];render();save();return}
   if(s){const x=S.ai[aiKey(c)].picks[+s.dataset.save],m=S.mine[c]=S.mine[c]||[];if(!m.some(y=>y.n.toLowerCase()===x.n.toLowerCase()))m.push({n:x.n,p:x.p,w:place()});render();save();return}
   const a=S.mine[c]||[],u=e.target.closest("button[data-up]");
