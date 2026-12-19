@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dinner decider ball (any town)</title>
-<meta name="claude:search" content="A fortune-ball style dinner picker that works in any town: tap the big red ball and it shakes, then reveals a type of food to eat, like Italian or Japanese. Each pick opens a map search for that food in your town or near you, filtered by a one to four dollar sign budget and, with a big blue toggle, by wheelchair accessible places, and lists your own ranked top three favorite spots for each food above the map search. You can also skip the ball and choose the food yourself from a menu. Foods can be set to come up rarely, often or a fixed number of times a week. Looks like a glossy toy ball on a bright mustard tablecloth; also called a food roulette or cuisine randomizer.">
+<meta name="claude:search" content="A fortune-ball style dinner picker that works in any town: tap the big red ball and it shakes, then reveals a type of food to eat, like Italian or Japanese. Each pick opens a map search for that food in your town or near you, filtered by a one to four dollar sign budget, a maximum distance in miles and, with a big blue toggle, by wheelchair accessible places, and lists your own ranked top three favorite spots for each food above the map search. You can also skip the ball and choose the food yourself from a menu. Foods can be set to come up rarely, often or a fixed number of times a week. Looks like a glossy toy ball on a bright mustard tablecloth; also called a food roulette or cuisine randomizer.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
 <style>
@@ -61,16 +61,16 @@ section p{margin:0 0 12px;font-size:15px}
 select{font:16px Fredoka,system-ui,sans-serif;min-height:44px;padding:0 8px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);max-width:50%}
 form{display:flex;flex-wrap:wrap;gap:8px}
 form input{flex:1 1 180px}
-#budget,#loc,#mode{display:flex;justify-content:center;gap:6px;margin:18px auto 0;flex-wrap:wrap;align-items:center}
-#loc,#mode{margin-top:10px}
+#budget,#loc,#mode,#dist{display:flex;justify-content:center;gap:6px;margin:18px auto 0;flex-wrap:wrap;align-items:center}
+#loc,#mode,#dist{margin-top:10px}
 #choosewrap{margin:10px auto 0;display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap}
 #choosewrap label{font-size:16px}
 #choose{max-width:none;min-width:12em;background:var(--bg)}
-#budget span,#loc span,#mode span{font-size:16px;margin-right:4px}
+#budget span,#loc span,#mode span,#dist span{font-size:16px;margin-right:4px}
 #townform{max-width:420px;margin:10px auto 0;justify-content:center}
 #townform label{flex-basis:100%;font-size:15px}
-#budget button,#loc button,#mode button{font:700 16px Fredoka,system-ui,sans-serif;min-width:52px;min-height:44px;padding:0 12px;border-radius:999px;border:2px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;max-width:12em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#budget button[aria-pressed=true],#loc button[aria-pressed=true],#mode button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#budget button,#loc button,#mode button,#dist button{font:700 16px Fredoka,system-ui,sans-serif;min-width:52px;min-height:44px;padding:0 12px;border-radius:999px;border:2px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;max-width:12em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#budget button[aria-pressed=true],#loc button[aria-pressed=true],#mode button[aria-pressed=true],#dist button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .price{display:inline-block;font-size:14px;font-weight:700;margin-left:6px;color:var(--acc)}
 .hint{font-size:14px;opacity:.85;margin:8px 0 0}
 input{flex:1;font:16px Fredoka,system-ui,sans-serif;min-height:46px;padding:0 14px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
@@ -103,6 +103,10 @@ form button,.small{font:600 16px Fredoka,system-ui,sans-serif;min-height:46px;pa
   <div id="budget" role="group" aria-label="Budget">
     <span>Budget</span>
     <button data-b="0">Any</button><button data-b="1">$</button><button data-b="2">$$</button><button data-b="3">$$$</button><button data-b="4">$$$$</button>
+  </div>
+  <div id="dist" role="group" aria-label="Maximum distance">
+    <span>Distance</span>
+    <button data-d="0">Any</button><button data-d="1">1 mi</button><button data-d="5">5 mi</button><button data-d="10">10 mi</button><button data-d="25">25 mi</button>
   </div>
   <div id="loc" role="group" aria-label="Where are you eating?">
     <span>Where</span>
@@ -158,13 +162,15 @@ const $=i=>document.getElementById(i);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const dollars=p=>"$".repeat(p);
 const mapQ=q=>"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(q);
-let S={items:startItems(),recent:[],pick:null,mine:{},budget:0,mode:"ball",home:"",loc:{mode:"home",town:""}};
+let S={items:startItems(),recent:[],pick:null,mine:{},budget:0,dist:0,mode:"ball",home:"",loc:{mode:"home",town:""}};
 let editing=false;
 
 // The place being searched: your town, another town, or "" for wherever the phone is.
 const place=()=>S.loc.mode==="home"?S.home:S.loc.mode==="town"?S.loc.town:"";
 const nearText=()=>place()?" in "+place():" near me";
-const searchUrl=c=>mapQ((S.access?"wheelchair accessible ":"")+PRICE_WORD[S.budget||0]+c+" restaurant"+nearText());
+// With a maximum distance, the map search asks for places within that many miles of the town (or of you).
+const areaText=()=>S.dist?` within ${S.dist} mile${S.dist>1?"s":""} of ${place()||"me"}`:nearText();
+const searchUrl=c=>mapQ((S.access?"wheelchair accessible ":"")+PRICE_WORD[S.budget||0]+c+" restaurant"+areaText());
 const spotUrl=x=>mapQ(x.n+(x.w?", "+x.w:place()?", "+place():" near me"));
 
 // Your saved spots for a food in the current place. "Near me" shows all of them.
@@ -202,6 +208,7 @@ function render(){
   $("oddsnote").textContent=wk>=7?"The weekly picks add up to 7 or more, so other foods will hardly come up.":wk?`Weekly picks take about ${wk} of 7 dinners; everything else shares the rest.`:"";
   $("recent").textContent=S.recent.length?"Lately: "+S.recent.slice(0,4).join(", "):"";
   for(const b of document.querySelectorAll("#budget button"))b.setAttribute("aria-pressed",+b.dataset.b===(S.budget||0));
+  for(const b of document.querySelectorAll("#dist button"))b.setAttribute("aria-pressed",+b.dataset.d===(S.dist||0));
   $("access").setAttribute("aria-pressed",!!S.access);
   for(const b of document.querySelectorAll("#mode button"))b.setAttribute("aria-pressed",b.dataset.m===S.mode);
   const me=S.mode==="me",cur=S.pick&&!S.pick.t?S.pick.n:"";
@@ -231,7 +238,7 @@ function renderSpots(){
   if(top.length){items.push(`<li class="lbl">Your top ${["","pick","two","three"][top.length]}</li>`,...top.map(spotLi),`<li class="lbl">Or search the map</li>`)}
   if(c===COOK)items.push(`<li class="main"><span class="t"><b>Cook at home</b><span class="n">Need an idea? Search for an easy recipe</span></span><a href="https://www.google.com/search?q=${encodeURIComponent("easy dinner recipes")}" target="_blank" rel="noopener">Ideas</a></li>`);
   else if(c==="Leftovers")items.push(`<li class="main"><span class="t"><b>Your own kitchen</b><span class="n">Open the fridge and be brave</span></span></li>`);
-  else items.push(`<li class="main"><span class="t"><b>${esc(c)}${esc(nearText())}${b?`<span class="price">${dollars(b)}</span>`:""}</b><span class="n">${S.access?"Map search asks for wheelchair accessible places"+(b?" in your budget":""):b?"Map search leans toward your budget":"See what's around"}</span></span><a href="${esc(searchUrl(c))}" target="_blank" rel="noopener">Map</a></li>`);
+  else items.push(`<li class="main"><span class="t"><b>${esc(c)}${esc(areaText())}${b?`<span class="price">${dollars(b)}</span>`:""}</b><span class="n">${S.access?"Map search asks for wheelchair accessible places"+(b?" in your budget":""):b?"Map search leans toward your budget":"See what's around"}</span></span><a href="${esc(searchUrl(c))}" target="_blank" rel="noopener">Map</a></li>`);
   if(rest.length)items.push(`<li class="lbl">More of your spots</li>`,...rest.map((x,k)=>spotLi(x,k+3)));
   if(over)items.push(`<li><span class="t"><span class="n">${over} pricier spot${over>1?"s":""} hidden by your budget</span></span></li>`);
   if(all.length<3&&!homeFood)items.push(`<li><span class="t"><span class="n">${all.length?`Add ${3-all.length} more favorite ${esc(c)} place${all.length===2?"":"s"} below to fill your top three. Use ↑ to change the order.`:`Have favorite ${esc(c)} places? Save up to three below and they become your top three.`}</span></span></li>`);
@@ -264,6 +271,7 @@ $("newfreq").innerHTML=opts("normal");
 $("ball").addEventListener("click",shake);
 $("go").addEventListener("click",shake);
 $("budget").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;S.budget=+b.dataset.b;render();save()});
+$("dist").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;S.dist=+b.dataset.d;render();save()});
 $("access").addEventListener("click",()=>{S.access=!S.access;render();save()});
 $("mode").addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;S.mode=b.dataset.m;render();save();
@@ -310,7 +318,7 @@ addEventListener("keydown",e=>{if(e.key===" "&&e.target===document.body){e.preve
 
 function start(d){
   if(d&&d.items)S=d;else{try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.items))S=s}catch(e){}}
-  S.mine=S.mine||{};S.recent=S.recent||[];S.budget=S.budget||0;S.access=!!S.access;S.home=S.home||"";S.mode=S.mode==="me"?"me":"ball";
+  S.mine=S.mine||{};S.recent=S.recent||[];S.budget=S.budget||0;S.dist=S.dist||0;S.access=!!S.access;S.home=S.home||"";S.mode=S.mode==="me"?"me":"ball";
   S.loc=S.loc&&S.loc.mode?S.loc:{mode:"home",town:""};
   render();
 }
