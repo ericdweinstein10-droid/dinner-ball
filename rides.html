@@ -97,9 +97,13 @@ function miles(a,b){
   const r=x=>x*Math.PI/180,h=Math.sin(r(b.lat-a.lat)/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(r(b.lon-a.lon)/2)**2;
   return 7917.5*Math.asin(Math.sqrt(h));
 }
-async function lookup(q){
-  const r=await fetch("https://nominatim.openstreetmap.org/search?"+new URLSearchParams({format:"jsonv2",limit:5,q}));
-  if(!r.ok)throw Error("lookup");
+async function lookup(q,retry=true){
+  const r=await fetch("https://nominatim.openstreetmap.org/search?"+new URLSearchParams({format:"jsonv2",limit:5,q})).catch(()=>null);
+  if(!r||!r.ok){
+    // The service sometimes fails once and then works.
+    if(!retry)throw Error("lookup");
+    await new Promise(d=>setTimeout(d,1500));return lookup(q,false);
+  }
   return (await r.json()).map(x=>({lat:+x.lat,lon:+x.lon,name:x.display_name}));
 }
 
